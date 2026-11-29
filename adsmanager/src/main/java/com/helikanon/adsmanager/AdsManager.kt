@@ -397,10 +397,13 @@ object AdsManager {
 
     /**
      * Uygulama foreground'a döndüğünde app open reklamını otomatik gösterir.
-     * Application.onCreate içinde çağırın.
+     * Application.onCreate içinde çağırın. Karar dönüşte (ON_START) verilir, reklam aynı
+     * activity'nin ilk onResume'unda gösterilir.
      *
      * @param excludedActivities Bu Activity sınıfları öndeyken gösterim yapılmaz (ör. Splash, satın alma).
-     * @param excludePredicate true dönerse gösterim yapılmaz (dinamik kontrol için).
+     * @param excludePredicate true dönerse gösterim yapılmaz (dinamik kontrol için). Dönüş başına en fazla
+     * bir kez, ON_START'ta çağrılır; soğuk açılış atlaması ya da [excludedActivities] gösterimi zaten
+     * engellediyse çağrılmaz.
      */
     @JvmStatic
     @JvmOverloads

@@ -18,6 +18,9 @@ import java.lang.ref.WeakReference
  * (fullscreen kilidi, interstitial/rewarded sonrası minimum bekleme, frequency)
  * otomatik modda da geçerlidir.
  *
+ * Karar ProcessLifecycleOwner ON_START'ta verilir, gösterim aynı activity'nin ilk
+ * resume'unda yapılır ([AppOpenResumeRule]).
+ *
  * Otomatik modu kullanmak istemeyenler kendi lifecycle takibiyle
  * [AdsManager.showAppOpen] çağırabilir; kurallar aynı şekilde işler.
  */
@@ -32,6 +35,7 @@ internal object AppOpenAutoShow : DefaultLifecycleObserver, Application.Activity
 
     private var currentActivityRef: WeakReference<Activity>? = null
     private var isColdStart = true
+    private val resumeRule = AppOpenResumeRule<Activity>()
 
     fun enable(
         application: Application,
@@ -56,6 +60,7 @@ internal object AppOpenAutoShow : DefaultLifecycleObserver, Application.Activity
 
     fun disable() {
         enabled = false
+        resumeRule.cancel()
         AdsLogger.i("AppOpen auto-show disabled")
     }
 
@@ -65,25 +70,17 @@ internal object AppOpenAutoShow : DefaultLifecycleObserver, Application.Activity
         val coldStart = isColdStart
         isColdStart = false
         if (!enabled) return
-        if (coldStart && !showOnColdStart) {
-            AdsLogger.d("AppOpen auto-show: cold start, skipping (showOnColdStart=false)")
-            return
+        val activity = currentActivityRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+        // ARMED: gösterim aynı activity'nin ilk resume'unda (onActivityResumed); NO_ACTIVITY sessiz atlanır.
+        when (resumeRule.onStart(coldStart && !showOnColdStart, activity, { a -> excludedActivities.any { it.isInstance(a) } }, excludePredicate)) {
+            AppOpenResumeRule.Start.COLD_START -> AdsLogger.d("AppOpen auto-show: cold start, skipping (showOnColdStart=false)")
+            AppOpenResumeRule.Start.EXCLUDED -> AdsLogger.d("AppOpen auto-show: ${activity?.javaClass?.simpleName} is excluded")
+            AppOpenResumeRule.Start.PREDICATE -> AdsLogger.d("AppOpen auto-show: excluded by predicate")
+            AppOpenResumeRule.Start.ARMED, AppOpenResumeRule.Start.NO_ACTIVITY -> Unit
         }
-
-        val activity = currentActivityRef?.get() ?: return
-        if (activity.isFinishing || activity.isDestroyed) return
-
-        if (excludedActivities.any { it.isInstance(activity) }) {
-            AdsLogger.d("AppOpen auto-show: ${activity.javaClass.simpleName} is excluded")
-            return
-        }
-        if (excludePredicate?.invoke(activity) == true) {
-            AdsLogger.d("AppOpen auto-show: excluded by predicate")
-            return
-        }
-
-        AdsManager.showAppOpen(activity, placementId)
     }
+
+    override fun onStop(owner: LifecycleOwner) = resumeRule.cancel()
 
     // ------------------------------------------- ActivityLifecycleCallbacks
 
@@ -93,6 +90,7 @@ internal object AppOpenAutoShow : DefaultLifecycleObserver, Application.Activity
 
     override fun onActivityResumed(activity: Activity) {
         currentActivityRef = WeakReference(activity)
+        if (resumeRule.consume(activity)) AdsManager.showAppOpen(activity, placementId)
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}

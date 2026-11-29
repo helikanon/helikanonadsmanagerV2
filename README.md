@@ -51,9 +51,9 @@ adaptör ailesi aynı ağ SDK'sını farklı sürümlerle ister). Modül core'u 
 // app/build.gradle.kts
 dependencies {
     // AppLovin MAX mediation kullanan uygulamalar:
-    implementation("com.github.helikanon.helikanonadsmanagerV2:adsmanager-max:2.0.2")
+    implementation("com.github.helikanon.helikanonadsmanagerV2:adsmanager-max:2.0.3")
     // ya da AdMob mediation kullanan uygulamalar:
-    // implementation("com.github.helikanon.helikanonadsmanagerV2:adsmanager-admob:2.0.2")
+    // implementation("com.github.helikanon.helikanonadsmanagerV2:adsmanager-admob:2.0.3")
 }
 ```
 
@@ -331,6 +331,12 @@ AdsManager.enableAppOpenAutoShow(
 Kurallar her iki modda da geçerli: başka fullscreen reklam açıkken gösterilmez ve
 son interstitial/rewarded üzerinden `appOpenMinGapSec` ve son app open üzerinden
 `appOpenMinIntervalSec` geçmeden gösterilmez.
+
+Otomatik modda karar (soğuk açılış, `excludedActivities`, `excludePredicate`) uygulama
+foreground'a dönerken (ProcessLifecycleOwner ON_START) verilir; reklam aynı activity'nin ilk
+`onResume`'unda gösterilir. ON_START anında süreç henüz ön planda sayılmayabilir ve GMA bu
+andaki gösterimi "app is not in foreground" (kod 3) ile reddedebilir. Kendi lifecycle
+takibinizle `showAppOpen` çağırıyorsanız da `onResume`'dan sonra çağırın.
 
 ### Banner
 
